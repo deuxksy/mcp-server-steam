@@ -29,6 +29,7 @@ logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s - %(name)s - %(levelname)s - %(message)s"
 )
+logging.getLogger("httpx").setLevel(logging.WARNING)
 logger = logging.getLogger(__name__)
 
 
@@ -76,7 +77,7 @@ AI: 플레이타임 순으로 정렬하여 요약
 
 ### 3. 특정 게임 정보 조회
 ```
-사용자: "엘든 링 GO 정보 알려줘"
+사용자: "엘든 링 정보 알려줘"
 AI: search_games로 "ELDEN RING" 검색
 AI: get_game_details로 상세 정보 조회
 ```
@@ -224,9 +225,9 @@ async def get_friends_list(
             "steamid": steam_id,
             "relationship": relationship
         }
-        result = await client.get("ISteamUser", "GetFriendList", params=params)
+        result = await client.get("ISteamUser", "GetFriendList", version="v0001", params=params)
 
-        friends_list = result.get("response", {}).get("friends", [])
+        friends_list = result.get("friendslist", {}).get("friends", [])
         return friends_list
 
 
@@ -324,7 +325,7 @@ async def get_steam_level(
 
     async with SteamAPIClient() as client:
         params = {"steamid": steam_id}
-        result = await client.get("IPlayerService", "GetSteamLevel", params=params)
+        result = await client.get("IPlayerService", "GetSteamLevel", version="v0001", params=params)
 
         return result.get("response", {})
 
@@ -360,7 +361,7 @@ async def get_player_achievements(
         }
         result = await client.get("ISteamUserStats", "GetPlayerAchievements", version="v0001", params=params)
 
-        achievements = result.get("response", {}).get("achievements", [])
+        achievements = result.get("playerstats", {}).get("achievements", [])
         return achievements
 
 
@@ -388,15 +389,14 @@ async def get_game_details(
     사용 예시: app_ids=[730, 570, 440], language="english"
     """
     from mcp_server_steam.steam_client import SteamAPIClient
-    import httpx
 
     async with SteamAPIClient() as client:
         url = f"https://store.steampowered.com/api/appdetails?appids={','.join(map(str, app_ids))}&l={language}"
 
-        async with client._client:
-            response = await client._client.get(url)
-            response.raise_for_status()
-            result = response.json()
+        assert client._client is not None
+        response = await client._client.get(url)
+        response.raise_for_status()
+        result = response.json()
 
         games = []
         for app_id, app_data in result.items():
@@ -487,15 +487,14 @@ async def search_games(
     사용 예시: query="action", count=25
     """
     from mcp_server_steam.steam_client import SteamAPIClient
-    import httpx
 
     async with SteamAPIClient() as client:
         url = f"https://store.steampowered.com/api/storesearch/?term={query}&l=english&cc=US"
 
-        async with client._client:
-            response = await client._client.get(url)
-            response.raise_for_status()
-            result = response.json()
+        assert client._client is not None
+        response = await client._client.get(url)
+        response.raise_for_status()
+        result = response.json()
 
         items = result.get("items", [])[:count]
         return items
@@ -514,7 +513,7 @@ async def get_game_schema(
     """
     게임의 업적과 통계 스키마를 조회합니다.
 
-    반환 데이터: 게임의 �적들(achievements), 사용 가능한 통계(availableGameStats),
+    반환 데이터: 게임의 업적들(achievements), 사용 가능한 통계(availableGameStats),
     통계 정의(gameStats) 등을 포함합니다.
 
     사용 예시: app_id=730, language="english"
@@ -528,7 +527,7 @@ async def get_game_schema(
         }
         result = await client.get("ISteamUserStats", "GetSchemaForGame", version="v0002", params=params)
 
-        return result.get("response", {})
+        return result.get("game", {})
 
 
 # ============================================================================
@@ -597,7 +596,8 @@ async def get_workshop_item_details(
 
     async with SteamAPIClient() as client:
         params = {
-            "publishedfileids": ",".join(map(str, published_file_ids))
+            f"publishedfileids[{i}]": str(fid)
+            for i, fid in enumerate(published_file_ids)
         }
         result = await client.get("IPublishedFileService", "GetDetails", version="v0001", params=params)
 
@@ -628,22 +628,24 @@ async def get_user_reviews(
 
     사용 예시: app_id=730, review_type="all", count=10
     """
-    import httpx
+    from mcp_server_steam.steam_client import SteamAPIClient
 
-    url = f"https://store.steampowered.com/appreviews/{app_id}"
+    review_type_map = {"all": 0, "positive": 1, "negative": 2}
+    input_payload = {
+        "appid": app_id,
+        "review_type": review_type_map.get(review_type, 0),
+        "num_per_page": count,
+    }
 
-    async with httpx.AsyncClient() as client:
-        params = {
-            "json": "1",
-            "filter": review_type,
-            "num_per_page": count
-        }
+    async with SteamAPIClient() as client:
+        result = await client.get(
+            "IUserReviewsService",
+            "GetAppReviews",
+            version="v1",
+            params={"input_json": json.dumps(input_payload)},
+        )
 
-        response = await client.get(url, params=params)
-        response.raise_for_status()
-        result = response.json()
-
-    reviews = result.get("reviews", [])
+    reviews = result.get("response", {}).get("reviews", [])
     return reviews
 
 
@@ -670,7 +672,7 @@ async def get_player_bans(
         }
         result = await client.get("ISteamUser", "GetPlayerBans", version="v0001", params=params)
 
-        players = result.get("response", {}).get("players", [])
+        players = result.get("players", [])
         return players
 
 
@@ -701,7 +703,7 @@ async def resolve_vanity_url(
         result = await client.get("ISteamUser", "ResolveVanityURL", version="v0001", params=params)
 
         response = result.get("response", {})
-        if not response.get("success"):
+        if response.get("success") != 1:
             raise ValueError(f"Could not resolve vanity URL: {vanity_url}")
 
         return {"steamid": response["steamid"], "success": True}

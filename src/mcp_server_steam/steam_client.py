@@ -141,6 +141,9 @@ class SteamAPIClient:
         else:
             full_url = url
 
+        if self._client is None:
+            raise RuntimeError("SteamAPIClient must be used within an async context manager")
+
         try:
             response = await self._client.get(full_url, params=params)
             response.raise_for_status()
@@ -149,21 +152,26 @@ class SteamAPIClient:
 
             # Check for Steam API errors
             if "error" in data:
-                logger.error(f"Steam API error: {data['error']}")
+                logger.error("Steam API error: %s", data["error"])
                 raise SteamAPIError(data["error"])
 
             return data
 
         except httpx.HTTPStatusError as e:
-            logger.error(f"HTTP error: {e.response.status_code}")
-            if e.response.status_code == 403:
-                raise SteamAuthError("Invalid Steam API key") from e
-            elif e.response.status_code == 429:
-                raise SteamRateLimitError("Steam API rate limit exceeded") from e
-            raise
+            status_code = e.response.status_code
+            logger.error("HTTP error: %s on %s", status_code, full_url)
+            if status_code == 403:
+                raise SteamAuthError("Invalid Steam API key") from None
+            if status_code == 404:
+                raise SteamNotFoundError(f"Steam API endpoint or resource not found: {full_url}") from None
+            if status_code == 429:
+                raise SteamRateLimitError("Steam API rate limit exceeded") from None
+            raise SteamAPIError(f"Steam API HTTP error {status_code} on {full_url}") from None
         except httpx.RequestError as e:
-            logger.error(f"Request error: {str(e)}")
-            raise SteamAPIError(f"Request failed: {str(e)}") from e
+            logger.error("Request error (%s) on %s", type(e).__name__, full_url)
+            raise SteamAPIError(f"Request failed ({type(e).__name__}) on {full_url}") from None
+        except SteamAPIError:
+            raise
         except Exception as e:
-            logger.error(f"Unexpected error: {str(e)}")
-            raise SteamAPIError(f"Unexpected error: {str(e)}") from e
+            logger.error("Unexpected error (%s) on %s", type(e).__name__, full_url)
+            raise SteamAPIError(f"Unexpected error ({type(e).__name__})") from None
