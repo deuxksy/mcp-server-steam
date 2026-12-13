@@ -11,7 +11,7 @@ Requirements:
     - Set STEAM_API_KEY environment variable
 
 Usage:
-    uv run python server.py
+    uv run python -m mcp_server_steam
 """
 
 import json
@@ -22,6 +22,7 @@ from typing import Any
 from fastmcp import FastMCP
 from pydantic import Field
 
+from mcp_server_steam import __version__
 from mcp_server_steam.config import settings
 
 logging.basicConfig(
@@ -34,8 +35,6 @@ logger = logging.getLogger(__name__)
 @asynccontextmanager
 async def lifespan(app):
     """Lifespan context manager for startup/shutdown."""
-    from mcp_server_steam import __version__
-
     logger.info("Starting mcp-server-steam v%s...", __version__)
 
     # Validate API key on startup
@@ -164,6 +163,7 @@ get_owned_games, get_friends_list, etc. (프로필 기반 작업)
 # Create main server instance
 mcp = FastMCP(
     name="mcp-server-steam",
+    version=__version__,
     instructions=AI_INSTRUCTIONS,
     lifespan=lifespan,
 )
@@ -719,7 +719,7 @@ def get_config() -> str:
     AI가 서버의 기능, 제한사항, 문서 링크 등을 이해하는 데 사용합니다.
     """
     return json.dumps({
-        "version": "1.0.0",
+        "version": __version__,
         "api_base": "https://api.steampowered.com",
         "features": [
             "user_profiles",
