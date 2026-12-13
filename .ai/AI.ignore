@@ -1,11 +1,5 @@
 # AI 무시 목록
 
-## 코드 파일 (분석 제외)
-server.py
-steam_client.py
-config.py
-tools/*.py
-
 ## 의존성 및 빌드 산출물
 .venv/
 __pycache__/
