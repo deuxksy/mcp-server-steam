@@ -7,7 +7,6 @@ mcp-server-steam은 Steam Web API를 MCP(Model Context Protocol) 서버로 제�
 - [주요 기능](#주요-기능)
 - [빠른 시작](#빠른-시작)
 - [문서](#문서)
-- [기여](#기여)
 - [참고 자료](#참고-자료)
 - [라이선스](#라이선스)
 
@@ -63,10 +62,6 @@ mcp-server-steam은 Steam Web API를 MCP(Model Context Protocol) 서버로 제�
 ### Explanation
 
 - [설명 문서 (OKF 허브)](./docs/okf/README.md#explanation) - 현재 작성된 아키텍처·설계 설명 문서 없음
-
-## 기여
-
-기여를 환영합니다! 이슈나 풀 리퀘스트를 자유롭게 제출해 주세요.
 
 ## 참고 자료
 
