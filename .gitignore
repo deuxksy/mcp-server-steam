@@ -27,6 +27,10 @@ wheels/
 venv/
 ENV/
 env/
+.venv/
+
+# AI tooling local state
+.serena/
 
 # IDE
 .vscode/
