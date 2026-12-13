@@ -15,6 +15,10 @@ class Settings(BaseSettings):
         default=None,
         description="Default Steam User ID (64-bit) for API calls"
     )
+    itad_api_key: str | None = Field(
+        default=None,
+        description="Optional IsThereAnyDeal API key for price and deal lookups"
+    )
     steam_api_base_url: str = Field(
         default="https://api.steampowered.com",
         description="Base URL for Steam Web API"

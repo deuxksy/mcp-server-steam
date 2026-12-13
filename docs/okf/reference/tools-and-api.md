@@ -35,9 +35,13 @@ mcp-server-steam이 제공하는 도구, 리소스, ID 체계, 속도 제한, �
 ### 유틸리티 도구
 - `resolve_vanity_url` - Vanity URL을 Steam ID로 변환
 
+### 가격·할인 도구 (선택, `ITAD_API_KEY` 필요)
+- `get_wishlist_deals` - Steam 위시리스트 게임의 현재 최저가·할인율·역대 최저가 조회
+- `get_game_deals` - 지정한 App ID의 상점별 최저가·역대 최저가 조회
+
 ## 리소스
 
-- `steam://config` - 서버 설정
+- `steam://config` - 서버 설정. `itad_enabled`로 가격·할인 도구 사용 가능 여부를 알려준다
 - `steam://supported-games` - 일반적인 게임 App ID 목록
 
 ## Steam ID vs App ID
@@ -71,7 +75,9 @@ mcp-server-steam/
 │           ├── games.py       # 게임 정보 도구
 │           └── community.py   # 커뮤니티 도구
 ├── pyproject.toml             # 프로젝트 설정 및 의존성
-├── README.md                  # 이 파일
+├── README.md                  # 프로젝트 안내
+├── tests/                     # 단위 테스트 (pytest)
+├── docs/                      # Diátaxis 문서
 ├── .env                       # API 키 (git에 포함되지 않음)
 └── .env.example               # 환경변수 템플릿
 ```

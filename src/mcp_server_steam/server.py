@@ -709,6 +709,197 @@ async def resolve_vanity_url(
         return {"steamid": response["steamid"], "success": True}
 
 
+async def _fetch_steam_app_names(
+    client: Any,
+    app_ids: list[int],
+    country: str = "KR",
+) -> dict[int, str]:
+    """Batch-fetch game titles from Steam IStoreBrowseService."""
+    names: dict[int, str] = {}
+    language = "korean" if country.upper() == "KR" else "english"
+    for start in range(0, len(app_ids), 100):
+        chunk = app_ids[start:start + 100]
+        payload = {
+            "ids": [{"appid": aid} for aid in chunk],
+            "context": {"language": language, "country_code": country.upper()},
+            "data_request": {"include_basic_info": False},
+        }
+        try:
+            result = await client.get(
+                "IStoreBrowseService",
+                "GetItems",
+                version="v1",
+                params={"input_json": json.dumps(payload)},
+            )
+            for item in result.get("response", {}).get("store_items", []):
+                if item.get("appid") and item.get("name"):
+                    names[int(item["appid"])] = item["name"]
+        except Exception:
+            logger.warning("Failed to fetch batch app names for %d apps", len(chunk))
+    return names
+
+
+# ============================================================================
+# Optional IsThereAnyDeal (ITAD) Price & Deal Tools
+# ============================================================================
+
+@mcp.tool()
+async def get_wishlist_deals(
+    steam_id: str | None = Field(
+        default=None,
+        description="위시리스트를 조회할 64-bit Steam ID입니다. 생략하면 환경변수 STEAM_USER_ID를 사용합니다."
+    ),
+    country: str = Field(
+        default="KR",
+        description="가격 조회 국가 코드입니다(예: 'KR', 'US'). 기본값은 'KR'입니다."
+    ),
+    only_discounted: bool = Field(
+        default=False,
+        description="True이면 할인 중인 게임만 반환하고 미할인 목록을 생략합니다."
+    ),
+    min_cut: int = Field(
+        default=0,
+        description="할인 목록에 포함할 최소 할인율(%)입니다. 기본값 0은 1% 이상 할인 게임을 포함합니다."
+    ),
+) -> dict[str, Any]:
+    """
+    Steam 위시리스트 게임들의 현재 최저가, 할인율, 역대 최저가를 IsThereAnyDeal로 조회합니다.
+
+    선택 기능이며 환경변수 ITAD_API_KEY가 설정된 경우에만 동작합니다.
+    Steam 프로필의 게임 세부 정보가 공개되어 있어야 위시리스트를 조회할 수 있습니다.
+    """
+    from mcp_server_steam.steam_client import ITADClient, SteamAPIClient
+
+    target_steam_id = steam_id or settings.steam_user_id
+    if not target_steam_id:
+        raise ValueError("steam_id 파라미터가 없고 환경변수 STEAM_USER_ID도 설정되지 않았습니다.")
+
+    async with ITADClient() as itad, SteamAPIClient() as steam:
+        wl_resp = await steam.get(
+            "IWishlistService",
+            "GetWishlist",
+            version="v1",
+            params={"steamid": target_steam_id},
+        )
+        wl_items = wl_resp.get("response", {}).get("items", [])
+        app_ids = [int(item["appid"]) for item in wl_items if "appid" in item]
+
+        if not app_ids:
+            return {
+                "total_wishlist": 0,
+                "country": country.upper(),
+                "deals": [],
+                "not_discounted": [],
+                "unmatched_app_ids": [],
+            }
+
+        id_map = await itad.map_steam_apps(app_ids)
+        unmatched = [aid for aid in app_ids if aid not in id_map]
+        overviews = await itad.get_overview(list(id_map.values()), country.upper()) if id_map else {}
+        names = await _fetch_steam_app_names(steam, list(id_map.keys()), country) if id_map else {}
+
+    threshold = max(1, min_cut)
+    deals: list[dict[str, Any]] = []
+    not_discounted: list[dict[str, Any]] = []
+
+    for aid, gid in id_map.items():
+        ov = overviews.get(gid) or {}
+        cur = ov.get("current") or {}
+        low = ov.get("lowest") or {}
+        cur_price = cur.get("price") or {}
+        reg_price = cur.get("regular") or {}
+        low_price = low.get("price") or {}
+        cut = int(cur.get("cut") or 0)
+
+        entry = {
+            "appid": aid,
+            "name": names.get(aid, f"App {aid}"),
+            "current_price": cur_price.get("amount"),
+            "regular_price": reg_price.get("amount"),
+            "currency": cur_price.get("currency"),
+            "cut": cut,
+            "shop": (cur.get("shop") or {}).get("name"),
+            "url": cur.get("url"),
+            "lowest_price": low_price.get("amount"),
+            "lowest_cut": low.get("cut"),
+            "lowest_shop": (low.get("shop") or {}).get("name"),
+        }
+        if cut >= threshold:
+            deals.append(entry)
+        elif not only_discounted:
+            not_discounted.append(entry)
+
+    deals.sort(key=lambda item: (-item["cut"], item["current_price"] or 0))
+    return {
+        "total_wishlist": len(app_ids),
+        "country": country.upper(),
+        "deals": deals,
+        "not_discounted": not_discounted,
+        "unmatched_app_ids": unmatched,
+    }
+
+
+@mcp.tool()
+async def get_game_deals(
+    app_ids: list[int] = Field(
+        description="가격과 역대 최저가를 조회할 Steam App ID 리스트입니다. 최대 200개까지 가능합니다."
+    ),
+    country: str = Field(
+        default="KR",
+        description="가격 조회 국가 코드입니다(예: 'KR', 'US'). 기본값은 'KR'입니다."
+    ),
+) -> dict[str, Any]:
+    """
+    지정한 Steam 게임들의 현재 최저가, 할인율, 역대 최저가를 IsThereAnyDeal로 조회합니다.
+
+    선택 기능이며 환경변수 ITAD_API_KEY가 설정된 경우에만 동작합니다.
+    """
+    from mcp_server_steam.steam_client import ITADClient, SteamAPIClient
+
+    if len(app_ids) > ITADClient.MAX_BATCH:
+        raise ValueError(f"한 번에 최대 {ITADClient.MAX_BATCH}개까지 조회할 수 있습니다.")
+
+    async with ITADClient() as itad, SteamAPIClient() as steam:
+        id_map = await itad.map_steam_apps(app_ids)
+        unmatched = [aid for aid in app_ids if aid not in id_map]
+        overviews = await itad.get_overview(list(id_map.values()), country.upper()) if id_map else {}
+        names = await _fetch_steam_app_names(steam, list(id_map.keys()), country) if id_map else {}
+
+    deals: list[dict[str, Any]] = []
+    for aid, gid in id_map.items():
+        ov = overviews.get(gid) or {}
+        cur = ov.get("current") or {}
+        low = ov.get("lowest") or {}
+        cur_price = cur.get("price") or {}
+        reg_price = cur.get("regular") or {}
+        low_price = low.get("price") or {}
+
+        deals.append({
+            "appid": aid,
+            "title": names.get(aid, f"App {aid}"),
+            "current": {
+                "price": cur_price.get("amount"),
+                "regular": reg_price.get("amount"),
+                "currency": cur_price.get("currency"),
+                "cut": cur.get("cut"),
+                "shop": (cur.get("shop") or {}).get("name"),
+                "url": cur.get("url"),
+            },
+            "lowest": {
+                "price": low_price.get("amount"),
+                "currency": low_price.get("currency"),
+                "cut": low.get("cut"),
+                "shop": (low.get("shop") or {}).get("name"),
+            },
+        })
+
+    return {
+        "country": country.upper(),
+        "deals": deals,
+        "unmatched_app_ids": unmatched,
+    }
+
+
 # ============================================================================
 # Resources
 # ============================================================================
@@ -728,8 +919,10 @@ def get_config() -> str:
             "game_info",
             "achievements",
             "workshop",
-            "reviews"
+            "reviews",
+            "wishlist_deals_optional"
         ],
+        "itad_enabled": bool(settings.itad_api_key),
         "rate_limit": {
             "requests_per_minute": 100,
             "description": "Steam API는 분당 100회 호출로 제한됩니다."

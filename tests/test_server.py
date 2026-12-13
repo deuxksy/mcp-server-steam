@@ -23,12 +23,13 @@ async def test_server_metadata_and_resources():
     async with Client(mcp) as client:
         tools = await client.list_tools()
         resources = await client.list_resources()
-        assert len(tools) == 16
+        assert len(tools) == 18
         assert len(resources) == 2
 
         cfg_res = await client.read_resource("steam://config")
         cfg = json.loads(cfg_res[0].text)
         assert cfg["version"] == __version__
+        assert cfg["itad_enabled"] is False
 
 
 @pytest.mark.asyncio

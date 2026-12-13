@@ -2,7 +2,7 @@
 
 > **AI** 를 활용해 생성된 프로젝트입니다.
 
-mcp-server-steam은 Steam Web API를 MCP(Model Context Protocol) 서버로 제공하는 Python 패키지입니다. Claude Desktop처럼 MCP를 지원하는 클라이언트에 등록하면 별도 코딩 없이 자연어로 Steam 데이터를 조회할 수 있습니다. 사용자 프로필·친구·소유 게임·플레이 시간·레벨·업적(6개), 게임 상세·뉴스·검색·업적 통계(5개), 워크샵·리뷰·밴 상태(4개), vanity URL 변환(1개)의 16개 도구와 2개 리소스를 FastMCP 기반으로 제공합니다. Steam API 키만 있으면 `pip install mcp-server-steam`으로 설치해 바로 사용할 수 있어, Steam 데이터를 분석하려는 일반 사용자와 MCP 클라이언트 사용자에게 적합합니다.
+mcp-server-steam은 Steam Web API를 MCP(Model Context Protocol) 서버로 제공하는 Python 패키지입니다. Claude Desktop처럼 MCP를 지원하는 클라이언트에 등록하면 별도 코딩 없이 자연어로 Steam 데이터를 조회할 수 있습니다. 사용자 프로필·친구·소유 게임·플레이 시간·레벨·업적(6개), 게임 상세·뉴스·검색·업적 통계(5개), 워크샵·리뷰·밴 상태(4개), vanity URL 변환(1개)의 16개 도구와 2개 리소스를 FastMCP 기반으로 제공합니다. `ITAD_API_KEY`를 추가하면 위시리스트 할인·역대 최저가 도구 2개가 선택으로 켜집니다. Steam API 키만 있으면 `pip install mcp-server-steam`으로 설치해 바로 사용할 수 있어, Steam 데이터를 분석하려는 일반 사용자와 MCP 클라이언트 사용자에게 적합합니다.
 
 - [주요 기능](#주요-기능)
 - [빠른 시작](#빠른-시작)

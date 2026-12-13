@@ -6,9 +6,9 @@
 
 - `src/mcp_server_steam/__init__.py`: `__version__`, `main` export
 - `src/mcp_server_steam/__main__.py`: `python -m mcp_server_steam` 진입점
-- `src/mcp_server_steam/server.py`: FastMCP 서버(`mcp`), `lifespan` API 키 검증, 16개 MCP tool(profile 6, games 5, community 4, `resolve_vanity_url` 1) 및 2개 resource(`steam://config`, `steam://supported-games`), `main()`
-- `src/mcp_server_steam/steam_client.py`: `SteamAPIClient` (`httpx` async), `RateLimiter`(100 req / 60s), 예외 클래스(`SteamAPIError`, `SteamRateLimitError`, `SteamAuthError`, `SteamNotFoundError`)
-- `src/mcp_server_steam/config.py`: `Settings(BaseSettings)` (`.env` 로드)
+- `src/mcp_server_steam/server.py`: FastMCP 서버(`mcp`), `lifespan` API 키 검증, 18개 MCP tool(Steam 16 + 선택 ITAD 2) 및 2개 resource(`steam://config`, `steam://supported-games`), `main()`
+- `src/mcp_server_steam/steam_client.py`: `SteamAPIClient`, `RateLimiter`(100 req / 60s), 선택 `ITADClient`(IsThereAnyDeal), 예외 클래스
+- `src/mcp_server_steam/config.py`: `Settings(BaseSettings)` (`STEAM_API_KEY` 필수, `STEAM_USER_ID`·`ITAD_API_KEY` 선택, `.env` 로드)
 - `src/mcp_server_steam/tools/{profile,games,community}.py`: 도메인별 tool 구현
 - `.github/workflows/publish.yml`: `v*` 태그 push 시 `python -m build` 후 PyPI 배포(`-test` 포함 태그는 TestPyPI)
 

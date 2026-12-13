@@ -175,3 +175,91 @@ class SteamAPIClient:
         except Exception as e:
             logger.error("Unexpected error (%s) on %s", type(e).__name__, full_url)
             raise SteamAPIError(f"Unexpected error ({type(e).__name__})") from None
+
+
+class ITADAPIError(Exception):
+    """Raised for IsThereAnyDeal API failures."""
+
+
+class ITADClient:
+    """IsThereAnyDeal client. Price/deal data is optional, so errors never affect Steam tools."""
+
+    BASE_URL = "https://api.isthereanydeal.com"
+    STEAM_SHOP_ID = 61
+    MAX_BATCH = 200
+
+    def __init__(self):
+        if not settings.itad_api_key:
+            raise ITADAPIError(
+                "ITAD_API_KEY is not set. Price and deal tools need an IsThereAnyDeal API key "
+                "(https://isthereanydeal.com/apps)."
+            )
+        self.api_key = settings.itad_api_key
+        self._client: httpx.AsyncClient | None = None
+
+    async def __aenter__(self):
+        self._client = httpx.AsyncClient(
+            base_url=self.BASE_URL,
+            timeout=settings.request_timeout,
+        )
+        return self
+
+    async def __aexit__(self, exc_type, exc_val, exc_tb):
+        if self._client:
+            await self._client.aclose()
+
+    async def _request(self, method: str, path: str, *, params=None, json_body=None) -> Any:
+        if self._client is None:
+            raise RuntimeError("ITADClient must be used within an async context manager")
+
+        try:
+            response = await self._client.request(
+                method,
+                path,
+                # ITAD authenticates with the key as a query parameter
+                params={"key": self.api_key, **(params or {})},
+                json=json_body,
+            )
+            response.raise_for_status()
+            return response.json()
+        except httpx.HTTPStatusError as e:
+            # The request URL carries the API key, so never surface it in messages
+            logger.error("ITAD HTTP error: %s on %s", e.response.status_code, path)
+            if e.response.status_code in (401, 403):
+                raise ITADAPIError("IsThereAnyDeal rejected the API key") from None
+            if e.response.status_code == 429:
+                raise ITADAPIError("IsThereAnyDeal rate limit exceeded") from None
+            raise ITADAPIError(f"IsThereAnyDeal request failed: HTTP {e.response.status_code}") from None
+        except httpx.RequestError as e:
+            logger.error("ITAD request error (%s) on %s", type(e).__name__, path)
+            raise ITADAPIError(f"IsThereAnyDeal request failed ({type(e).__name__})") from None
+        except ValueError as e:
+            logger.error("ITAD response error (%s) on %s", type(e).__name__, path)
+            raise ITADAPIError("IsThereAnyDeal returned an invalid response") from None
+
+    async def map_steam_apps(self, app_ids: list[int]) -> dict[int, str]:
+        """Map Steam App IDs to ITAD game IDs. Unmapped apps are omitted from the result."""
+        result: dict[int, str] = {}
+        for start in range(0, len(app_ids), self.MAX_BATCH):
+            chunk = app_ids[start:start + self.MAX_BATCH]
+            data = await self._request(
+                "POST", f"/lookup/id/shop/{self.STEAM_SHOP_ID}/v1",
+                json_body=[f"app/{app_id}" for app_id in chunk],
+            )
+            for app_id in chunk:
+                game_id = data.get(f"app/{app_id}")
+                if game_id:
+                    result[app_id] = game_id
+        return result
+
+    async def get_overview(self, game_ids: list[str], country: str) -> dict[str, dict[str, Any]]:
+        """Fetch current best price and historical low per game, keyed by game ID."""
+        overviews: dict[str, dict[str, Any]] = {}
+        for start in range(0, len(game_ids), self.MAX_BATCH):
+            chunk = game_ids[start:start + self.MAX_BATCH]
+            data = await self._request(
+                "POST", "/games/overview/v2", params={"country": country}, json_body=chunk,
+            )
+            for price in data.get("prices", []):
+                overviews[price["id"]] = price
+        return overviews
