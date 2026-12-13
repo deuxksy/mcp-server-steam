@@ -47,7 +47,7 @@ uv pip install -e .
    - Steam 계정으로 로그인
    - 도메인 등록 후 API 키 복사
 
-4. 환경 설정:
+5. 환경 설정:
 
 **중요**: `.env` 파일에 API 키를 설정해야 합니다.
 
@@ -61,8 +61,6 @@ cp .env.example .env
 # (선택사항) Steam ID를 기본값으로 설정하려면:
 # STEAM_USER_ID=76561198XXXXXXXXXXX
 ```
-
-**API 키 발급**: https://steamcommunity.com/dev/apikey
 
 ## 서버 실행
 
@@ -96,6 +94,8 @@ uv run python -m mcp_server_steam
 ```
 
 ## FastMCP CLI로 테스트
+
+실행 디렉터리에 `STEAM_API_KEY`가 포함된 `.env` 파일이 있어야 합니다.
 
 ```bash
 # 사용 가능한 도구 목록 보기

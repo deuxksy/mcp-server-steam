@@ -17,8 +17,9 @@
 - 의존성 설치: `uv sync`
 - 로컬 서버 실행: `uv run python -m mcp_server_steam` 또는 `uv run mcp-server-steam`
 - 도구 목록/호출 확인: `uv run fastmcp list src/mcp_server_steam/server.py`
-- 패키지 빌드: `python -m build`
-- Lint 설정: `pyproject.toml`에 `[tool.pylint.*]` (`max-line-length = 100`, `ignored-modules = ["fastmcp"]`) 정의됨. 단, 현재 `dev` dependency group과 `tests/` 디렉토리는 비어 있음.
+- 단위 테스트: `uv run pytest`
+- 패키지 빌드: `uv build` 또는 `python -m build`
+- Lint 설정: `pyproject.toml`에 `[tool.pylint.*]` (`max-line-length = 100`, `ignored-modules = ["fastmcp"]`) 정의됨.
 
 ## Engineering Principles
 
@@ -30,7 +31,6 @@
 - **버전 2곳 동기화**: 릴리즈 시 `pyproject.toml` (`version`)과 `src/mcp_server_steam/__init__.py` (`__version__`)를 반드시 함께 갱신한다. (`server.py`와 `steam://config`는 `__version__`을 참조함)
 - **런타임 API 키 검증**: `STEAM_API_KEY`는 모듈 import 시점이 아니라 `server.py`의 `lifespan` 시작 시점에 검증된다.
 - **`fastmcp list` 환경변수**: `mcp.client.stdio`가 자식 프로세스 환경을 sanitize하므로 `uv run fastmcp list src/mcp_server_steam/server.py` 실행 시 쉘 환경변수 대신 작업 디렉터리의 `.env` 파일에 `STEAM_API_KEY`가 있어야 한다.
-- **LICENSE 파일 누락**: `pyproject.toml`과 `MANIFEST.in`이 루트 `LICENSE`를 참조하지만 현재 저장소에 `LICENSE` 파일이 없다.
 
 ## Git & Release
 
